@@ -368,16 +368,16 @@
   <section id="start-screen" class="screen active">
     <div class="card">
       <div class="badge">✨ Türchen 20 ✨</div>
-      <h1>Frohen 20. Dezember, mein Schatz! 🎄</h1>
+      <h1>Frohen 20. Dezember, Aleni❤️ 🎄</h1>
       <p class="subtitle">
         Hinter diesem Türchen wartet ein <strong>Weihnachts-Glücksrad</strong> mit 3 tollen Preisen auf dich.
-        Sammle 20 Punkte, um es freizuschalten!
+        Sammle 20 Punkte im Schneesturm, um es freizuschalten!
       </p>
 
       <div class="rules">
         <div>🛷 <strong>Steuerung:</strong> Zieh den Schlitten mit dem Finger hin und her.</div>
         <div>🎁 <strong>Geschenke (+1)</strong> &amp; ⭐ <strong>Sterne (+2)</strong> einsammeln.</div>
-        <div>❄️ <strong>Schneebälle (-2)</strong> schnell ausweichen!</div>
+        <div>❄️ <strong>Schneeflocken (-2)</strong> weichen – es wird ganz schön eisig!</div>
         <div>🎡 <strong>Ziel:</strong> 20 Punkte erreichen &amp; am Glücksrad drehen!</div>
       </div>
 
@@ -513,7 +513,7 @@
       lastSnowTime = now;
 
       snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
-      snowCtx.fillStyle = "rgba(255, 255, 255, 0.45)";
+      snowCtx.fillStyle = "rgba(255, 255, 255, 0.42)";
 
       for (const flake of snowflakes) {
         flake.y += flake.speed * dt;
@@ -573,18 +573,19 @@
     }
 
     // =========================================================
-    // 4. MINI-GAME STATE & LOGIC (HIGHER VISIBILITY & DIFFICULTY)
+    // 4. MINI-GAME STATE & LOGIC (HARDER SNOWSTORM MODE)
     // =========================================================
     let isRunning = false;
     let score = 0;
     let width = 360;
     let height = 540;
+    let hitFlashAlpha = 0;
 
     const sled = {
       x: 180,
       targetX: 180,
-      width: 74,
-      height: 32,
+      width: 68,
+      height: 30,
       y: 480
     };
 
@@ -623,40 +624,66 @@
       progressFill.style.width = percent + "%";
     }
 
-    function spawnItem() {
-      const difficultyFactor = 1 + (score / TARGET_SCORE) * 0.35;
-      const roll = Math.random();
-
-      let type = "gift";
+    function createItem(type, xPos, difficultyFactor) {
       let emoji = "🎁";
       let value = 1;
-      let baseSpeed = 220 + Math.random() * 75;
+      let baseSpeed = 250 + Math.random() * 80;
 
-      if (roll > 0.86) {
-        type = "star";
+      if (type === "star") {
         emoji = "⭐";
         value = 2;
-        baseSpeed = 265 + Math.random() * 70;
-      } else if (roll < 0.33) {
-        type = "snowball";
+        baseSpeed = 295 + Math.random() * 75;
+      } else if (type === "snowball") {
         emoji = "❄️";
         value = -2;
-        baseSpeed = 235 + Math.random() * 85;
+        baseSpeed = 265 + Math.random() * 95;
       }
 
-      const margin = 32;
-      items.push({
+      return {
         type,
         emoji,
         value,
-        x: margin + Math.random() * (width - margin * 2),
-        y: -34,
-        radius: 22,
+        x: xPos,
+        y: -34 - Math.random() * 18,
+        radius: type === "snowball" ? 21 : 22,
         speed: baseSpeed * difficultyFactor,
         wobblePhase: Math.random() * Math.PI * 2,
-        wobbleSpeed: 3.2 + Math.random() * 1.6,
-        wobbleAmp: 12 + Math.random() * 8
-      });
+        wobbleSpeed: 3.4 + Math.random() * 1.9,
+        wobbleAmp: type === "snowball" ? 15 + Math.random() * 11 : 12 + Math.random() * 8
+      };
+    }
+
+    function spawnItem() {
+      const progress = score / TARGET_SCORE;
+      const difficultyFactor = 1 + progress * 0.42;
+      const roll = Math.random();
+      const margin = 32;
+
+      // Higher share of snowflakes (~48%) while keeping plenty of gifts & stars
+      let primaryType = "gift";
+      if (roll > 0.88) {
+        primaryType = "star";
+      } else if (roll < 0.48) {
+        primaryType = "snowball";
+      }
+
+      const primaryX = margin + Math.random() * (width - margin * 2);
+      items.push(createItem(primaryType, primaryX, difficultyFactor));
+
+      // Frequent companion snowflake at a fair horizontal distance so dodging stays possible
+      const extraFlakeChance = 0.36 + progress * 0.24;
+      if (Math.random() < extraFlakeChance) {
+        let secondaryX = margin + Math.random() * (width - margin * 2);
+        let attempts = 0;
+        const minGap = Math.min(92, width * 0.27);
+        while (Math.abs(secondaryX - primaryX) < minGap && attempts < 8) {
+          secondaryX = margin + Math.random() * (width - margin * 2);
+          attempts++;
+        }
+        if (Math.abs(secondaryX - primaryX) >= minGap) {
+          items.push(createItem("snowball", secondaryX, difficultyFactor * 0.96));
+        }
+      }
     }
 
     function addFloatingText(x, y, text, color) {
@@ -668,10 +695,11 @@
       resizeGameCanvas();
 
       score = 0;
+      hitFlashAlpha = 0;
       updateHud();
       items = [];
       floatingTexts = [];
-      spawnTimer = 0.15;
+      spawnTimer = 0.12;
       sled.x = width / 2;
       sled.targetX = width / 2;
 
@@ -695,22 +723,26 @@
       const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
       lastFrameTime = now;
 
+      if (hitFlashAlpha > 0) {
+        hitFlashAlpha = Math.max(0, hitFlashAlpha - dt * 2.8);
+      }
+
       // Keyboard controls (desktop)
-      const keySpeed = 430;
+      const keySpeed = 470;
       if (keys.left) sled.targetX -= keySpeed * dt;
       if (keys.right) sled.targetX += keySpeed * dt;
 
-      // Clamp and smooth sled movement
+      // Clamp and smooth sled movement (fast & responsive for dodging)
       const halfWidth = sled.width / 2 + 6;
       sled.targetX = Math.min(Math.max(sled.targetX, halfWidth), width - halfWidth);
-      sled.x += (sled.targetX - sled.x) * Math.min(1, dt * 20);
+      sled.x += (sled.targetX - sled.x) * Math.min(1, dt * 24);
 
-      // Spawn falling items faster as score increases
+      // Faster spawn cadence as score rises
       spawnTimer -= dt;
       if (spawnTimer <= 0) {
         spawnItem();
-        const speedUp = (score / TARGET_SCORE) * 0.2;
-        spawnTimer = Math.max(0.36, 0.56 - speedUp + Math.random() * 0.24);
+        const speedUp = (score / TARGET_SCORE) * 0.16;
+        spawnTimer = Math.max(0.25, 0.43 - speedUp + Math.random() * 0.17);
       }
 
       // Update items and check collisions
@@ -723,8 +755,10 @@
           width - 24
         );
 
-        const hitX = Math.abs(drawX - sled.x) < sled.width / 2 + 16;
-        const hitY = item.y + 16 >= sled.y - 10 && item.y - 16 <= sled.y + sled.height;
+        // Slightly forgiving hitbox on snowflakes so close dodges feel fair
+        const xTolerance = item.type === "snowball" ? sled.width / 2 + 9 : sled.width / 2 + 16;
+        const hitX = Math.abs(drawX - sled.x) < xTolerance;
+        const hitY = item.y + 15 >= sled.y - 8 && item.y - 15 <= sled.y + sled.height;
 
         if (hitX && hitY) {
           score = Math.max(0, Math.min(TARGET_SCORE, score + item.value));
@@ -732,6 +766,7 @@
             addFloatingText(drawX, sled.y - 24, "+" + item.value, "#ffe28a");
           } else {
             addFloatingText(drawX, sled.y - 24, String(item.value), "#ff6b6b");
+            hitFlashAlpha = 0.35;
           }
           items.splice(i, 1);
           updateHud();
@@ -752,7 +787,7 @@
       // Update floating score popups
       for (let i = floatingTexts.length - 1; i >= 0; i--) {
         const ft = floatingTexts[i];
-        ft.y -= 60 * dt;
+        ft.y -= 62 * dt;
         ft.life -= dt;
         if (ft.life <= 0) floatingTexts.splice(i, 1);
       }
@@ -802,7 +837,7 @@
         ctx.textBaseline = "middle";
         ctx.fillText("⭐", x, y + 1);
       } else {
-        // 100% opaque bright icy-white 3D snowball with frosty rim
+        // 100% opaque bright icy-white 3D snowflake badge with frosty rim
         ctx.shadowColor = "rgba(116, 192, 252, 0.75)";
         ctx.shadowBlur = 12;
         const grad = ctx.createRadialGradient(x - 6, y - 6, 3, x, y, item.radius);
@@ -820,7 +855,7 @@
         ctx.strokeStyle = "#228be6";
         ctx.stroke();
 
-        ctx.font = "24px sans-serif";
+        ctx.font = "23px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText("❄️", x, y + 1);
@@ -832,6 +867,12 @@
     function drawGame() {
       ctx.clearRect(0, 0, width, height);
       ctx.globalAlpha = 1;
+
+      // Subtle red hit flash when struck by a snowflake
+      if (hitFlashAlpha > 0) {
+        ctx.fillStyle = `rgba(224, 49, 49, ${hitFlashAlpha})`;
+        ctx.fillRect(0, 0, width, height);
+      }
 
       // Snowy ground
       ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
@@ -857,15 +898,15 @@
       ctx.lineWidth = 4;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(sx - 34, sy + 20);
-      ctx.lineTo(sx + 30, sy + 20);
-      ctx.quadraticCurveTo(sx + 42, sy + 20, sx + 40, sy + 8);
+      ctx.moveTo(sx - 31, sy + 20);
+      ctx.lineTo(sx + 27, sy + 20);
+      ctx.quadraticCurveTo(sx + 39, sy + 20, sx + 37, sy + 8);
       ctx.stroke();
 
       // Red sled body
       ctx.fillStyle = "#c92a2a";
       ctx.beginPath();
-      ctx.roundRect(sx - 32, sy - 6, 64, 22, [8, 8, 12, 12]);
+      ctx.roundRect(sx - 29, sy - 6, 58, 22, [8, 8, 12, 12]);
       ctx.fill();
 
       // Gold trim
@@ -874,7 +915,7 @@
       ctx.stroke();
 
       // Santa icon
-      ctx.font = "24px sans-serif";
+      ctx.font = "23px sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("🎅", sx, sy - 10);
