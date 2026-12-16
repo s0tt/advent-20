@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Türchen 20 – Weihnachts-Minispiel</title>
+  <style>
+    :root {
+      --bg-top: #0b1c2c;
+      --bg-bottom: #16324a;
+      --gold: #f5c542;
+      --gold-light: #ffe28a;
+      --red: #c92a2a;
+      --red-dark: #991b1b;
+      --green: #1e6b43;
+      --cream: #fff9ec;
+      --border-soft: rgba(255, 255, 255, 0.2);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+      color: var(--cream);
+    }
+
+    /* Background snow canvas */
+    #snow-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Confetti canvas */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .screen {
+      position: fixed;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 2;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(15, 34, 52, 0.88);
+      border: 1.5px solid rgba(245, 197, 66, 0.45);
+      border-radius: 24px;
+      padding: 26px 22px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(8px);
+    }
+
+    .badge {
+      display: inline-block;
+      background: linear-gradient(135deg, var(--red), var(--red-dark));
+      color: var(--cream);
+      border: 1.5px solid var(--gold);
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      font-size: 1.7rem;
+      line-height: 1.25;
+      color: var(--gold-light);
+      margin-bottom: 12px;
+    }
+
+    .subtitle {
+      font-size: 0.96rem;
+      line-height: 1.55;
+      color: #e6eef5;
+      margin-bottom: 18px;
+    }
+
+    .rules {
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 20px;
+      text-align: left;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    .rules div {
+      margin-bottom: 6px;
+    }
+
+    .rules div:last-child {
+      margin-bottom: 0;
+    }
+
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 16px;
+      padding: 15px 20px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: #1b1305;
+      background: linear-gradient(135deg, var(--gold-light), var(--gold));
+      box-shadow: 0 8px 22px rgba(245, 197, 66, 0.35);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+      filter: brightness(0.95);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--cream);
+      border: 1px solid var(--border-soft);
+      box-shadow: none;
+      margin-top: 10px;
+    }
+
+    /* Game screen */
+    #game-screen {
+      padding: 0;
+      justify-content: flex-start;
+    }
+
+    .hud {
+      width: 100%;
+      max-width: 520px;
+      padding: max(12px, env(safe-area-inset-top)) 16px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 4;
+    }
+
+    .hud-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .score-pill {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(245, 197, 66, 0.4);
+      padding: 6px 14px;
+      border-radius: 999px;
+      color: var(--gold-light);
+    }
+
+    .goal-hint {
+      font-size: 0.85rem;
+      color: #d6e4f0;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--red), var(--gold));
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+
+    #game-container {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      max-width: 520px;
+      overflow: hidden;
+    }
+
+    #game-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* Mystery gift selection screen */
+    .gift-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 18px 0 8px;
+    }
+
+    .gift-box {
+      background: linear-gradient(145deg, rgba(201, 42, 42, 0.9), rgba(153, 27, 27, 0.95));
+      border: 2px solid var(--gold);
+      border-radius: 18px;
+      padding: 20px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      color: var(--cream);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      animation: gentleWiggle 2.4s ease-in-out infinite;
+    }
+
+    .gift-box:nth-child(2) {
+      animation-delay: 0.35s;
+    }
+
+    .gift-box:nth-child(3) {
+      animation-delay: 0.7s;
+    }
+
+    .gift-box:active {
+      transform: scale(0.94);
+    }
+
+    .gift-emoji {
+      font-size: 2.5rem;
+      line-height: 1;
+    }
+
+    .gift-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--gold-light);
+    }
+
+    @keyframes gentleWiggle {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      25% { transform: translateY(-3px) rotate(-2deg); }
+      75% { transform: translateY(-3px) rotate(2deg); }
+    }
+
+    /* Win / voucher screen */
+    #win-screen {
+      overflow-y: auto;
+      padding-top: max(24px, env(safe-area-inset-top));
+      padding-bottom: max(28px, env(safe-area-inset-bottom));
+    }
+
+    .win-content {
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-align: center;
+    }
+
+    .voucher {
+      background: linear-gradient(145deg, rgba(255, 249, 236, 0.98), rgba(250, 238, 210, 0.98));
+      color: #261c15;
+      border-radius: 20px;
+      padding: 22px 20px;
+      border: 2.5px dashed #c89b3c;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
+      text-align: left;
+    }
+
+    .voucher-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .voucher-icon {
+      font-size: 2.2rem;
+      line-height: 1;
+    }
+
+    .voucher-tag {
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--red);
+    }
+
+    .voucher-title {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: #1c140e;
+    }
+
+    .voucher-desc {
+      font-size: 0.95rem;
+      line-height: 1.5;
+      color: #4a3b2e;
+    }
+
+    .voucher-stamp {
+      margin-top: 14px;
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--green);
+      background: rgba(30, 107, 67, 0.12);
+      padding: 5px 12px;
+      border-radius: 999px;
+    }
+
+    .screenshot-tip {
+      font-size: 0.85rem;
+      color: #cfe0ee;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="snow-canvas"></canvas>
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- 1. Start Screen -->
+  <section id="start-screen" class="screen active">
+    <div class="card">
+      <div class="badge">✨ Türchen 20 ✨</div>
+      <h1>Frohen 20. Dezember, mein Schatz! 🎄</h1>
+      <p class="subtitle">
+        Hinter diesem Türchen wartet <strong>einer von 3 Überraschungspreisen</strong> auf dich.
+        Sammle genug Geschenke, um dein Überraschungspaket auszusuchen!
+      </p>
+
+      <div class="rules">
+        <div>🛷 <strong>Steuerung:</strong> Zieh den Schlitten mit dem Finger hin und her.</div>
+        <div>🎁 <strong>Geschenke (+1)</strong> &amp; ⭐ <strong>Sterne (+2)</strong> einsammeln.</div>
+        <div>❄️ <strong>Schneebälle (-1)</strong> lieber ausweichen.</div>
+        <div>🏆 <strong>Ziel:</strong> 15 Punkte sammeln &amp; 1 von 3 Geschenken wählen!</div>
+      </div>
+
+      <button id="start-btn" class="btn">Spiel starten 🎅</button>
+      <button id="view-saved-btn" class="btn btn-secondary" style="display: none;">
+        Meinen Gutschein ansehen 🎟️
+      </button>
+    </div>
+  </section>
+
+  <!-- 2. Game Screen -->
+  <section id="game-screen" class="screen">
+    <div class="hud">
+      <div class="hud-row">
+        <div class="score-pill">🎁 <span id="score-text">0</span> / 15</div>
+        <div class="goal-hint">Ziel: 15 Punkte</div>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+    </div>
+
+    <div id="game-container">
+      <canvas id="game-canvas"></canvas>
+    </div>
+  </section>
+
+  <!-- 3. Mystery Gift Selection Screen -->
+  <section id="pick-screen" class="screen">
+    <div class="card">
+      <div class="badge">🎉 Geschafft! 🎉</div>
+      <h1>Wähle dein Geschenk! 🎁</h1>
+      <p class="subtitle">
+        Hinter jedem Paket steckt ein anderer Preis – du darfst dir <strong>genau eins</strong> aussuchen.
+        Tippe auf dein Wunschpaket!
+      </p>
+
+      <div class="gift-grid">
+        <button class="gift-box" data-box="0" aria-label="Geschenk 1">
+          <span class="gift-emoji">🎁</span>
+          <span class="gift-label">Paket 1</span>
+        </button>
+        <button class="gift-box" data-box="1" aria-label="Geschenk 2">
+          <span class="gift-emoji">🎁</span>
+          <span class="gift-label">Paket 2</span>
+        </button>
+        <button class="gift-box" data-box="2" aria-label="Geschenk 3">
+          <span class="gift-emoji">🎁</span>
+          <span class="gift-label">Paket 3</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Win / Voucher Screen -->
+  <section id="win-screen" class="screen">
+    <div class="win-content">
+      <div>
+        <div class="badge">✨ Dein Gewinn zum 20. Dezember ✨</div>
+        <h1>Herzlichen Glückwunsch! ❤️</h1>
+      </div>
+
+      <div class="voucher">
+        <div class="voucher-header">
+          <div class="voucher-icon" id="voucher-icon">🎟️</div>
+          <div>
+            <div class="voucher-tag" id="voucher-tag">Gutschein</div>
+            <div class="voucher-title" id="voucher-title">Preis</div>
+          </div>
+        </div>
+        <p class="voucher-desc" id="voucher-desc"></p>
+        <div class="voucher-stamp" id="voucher-stamp">✓ Gewonnen &amp; einlösbar</div>
+      </div>
+
+      <p class="screenshot-tip">
+        📸 Tipp: Mach dir gerne einen Screenshot von deinem Gutschein!
+      </p>
+
+      <button id="replay-btn" class="btn btn-secondary">Nochmal spielen (nur zum Spaß) 🛷</button>
+    </div>
+  </section>
+
+  <script>
+    // =========================================================
+    // 1. PRIZE DEFINITIONS (German display text)
+    // =========================================================
+    const PRIZES = [
+      {
+        id: "freischein",
+        icon: "🎟️",
+        tag: "Gutschein • Freischein",
+        title: "1× Freischein für alles Nervige",
+        description:
+          "Ich übernehme eine schwere, lästige oder ungeliebte Aufgabe deiner Wahl, auf die du gar keine Lust hast – ganz ohne Meckern!",
+        stamp: "✓ Freigeschaltet • Jederzeit einlösbar"
+      },
+      {
+        id: "dinner_aalen",
+        icon: "🍽️",
+        tag: "Gutschein • Date-Night",
+        title: "Abendessen in Aalen",
+        description:
+          "Ein gemütliches, leckeres Abendessen in Aalen – du suchst dir aus, worauf du Lust hast, und ich lade dich ein!",
+        stamp: "✓ Freigeschaltet • Einladung geht auf mich"
+      },
+      {
+        id: "bouldering",
+        icon: "🧗‍♀️",
+        tag: "Gutschein • Action & Spaß",
+        title: "Boulder-Gutschein auf meine Kosten",
+        description:
+          "Ab an die Wand! Ich lade dich zum Bouldern ein – Eintritt und alles, was dazugehört, geht komplett auf meine Kosten!",
+        stamp: "✓ Freigeschaltet • Auf meine Kosten"
+      }
+    ];
+
+    const STORAGE_KEY = "advent_20_won_prize_id";
+    const TARGET_SCORE = 15;
+
+    function getSavedPrize() {
+      try {
+        const savedId = localStorage.getItem(STORAGE_KEY);
+        return PRIZES.find((p) => p.id === savedId) || null;
+      } catch {
+        return null;
+      }
+    }
+
+    function saveWonPrize(prizeId) {
+      try {
+        localStorage.setItem(STORAGE_KEY, prizeId);
+      } catch {
+        // Ignore storage errors in restricted browsing modes
+      }
+    }
+
+    // =========================================================
+    // 2. BACKGROUND SNOWFALL
+    // =========================================================
+    const snowCanvas = document.getElementById("snow-canvas");
+    const snowCtx = snowCanvas.getContext("2d");
+    let snowflakes = [];
+
+    function resizeSnow() {
+      snowCanvas.width = window.innerWidth;
+      snowCanvas.height = window.innerHeight;
+      const count = Math.min(70, Math.floor(window.innerWidth / 8));
+      snowflakes = Array.from({ length: count }, () => ({
+        x: Math.random() * snowCanvas.width,
+        y: Math.random() * snowCanvas.height,
+        r: Math.random() * 2.5 + 1,
+        speed: Math.random() * 35 + 18,
+        drift: Math.random() * 20 - 10
+      }));
+    }
+
+    let lastSnowTime = performance.now();
+    function animateSnow(now) {
+      const dt = Math.min((now - lastSnowTime) / 1000, 0.05);
+      lastSnowTime = now;
+
+      snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+      snowCtx.fillStyle = "rgba(255, 255, 255, 0.65)";
+
+      for (const flake of snowflakes) {
+        flake.y += flake.speed * dt;
+        flake.x += flake.drift * dt;
+        if (flake.y > snowCanvas.height + 5) {
+          flake.y = -5;
+          flake.x = Math.random() * snowCanvas.width;
+        }
+        if (flake.x < -5) flake.x = snowCanvas.width + 5;
+        if (flake.x > snowCanvas.width + 5) flake.x = -5;
+
+        snowCtx.beginPath();
+        snowCtx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+        snowCtx.fill();
+      }
+      requestAnimationFrame(animateSnow);
+    }
+
+    resizeSnow();
+    window.addEventListener("resize", resizeSnow);
+    requestAnimationFrame(animateSnow);
+
+    // =========================================================
+    // 3. DOM ELEMENTS & NAVIGATION
+    // =========================================================
+    const startScreen = document.getElementById("start-screen");
+    const gameScreen = document.getElementById("game-screen");
+    const pickScreen = document.getElementById("pick-screen");
+    const winScreen = document.getElementById("win-screen");
+
+    const startBtn = document.getElementById("start-btn");
+    const viewSavedBtn = document.getElementById("view-saved-btn");
+    const replayBtn = document.getElementById("replay-btn");
+    const giftBoxes = document.querySelectorAll(".gift-box");
+
+    const scoreText = document.getElementById("score-text");
+    const progressFill = document.getElementById("progress-fill");
+
+    const voucherIcon = document.getElementById("voucher-icon");
+    const voucherTag = document.getElementById("voucher-tag");
+    const voucherTitle = document.getElementById("voucher-title");
+    const voucherDesc = document.getElementById("voucher-desc");
+    const voucherStamp = document.getElementById("voucher-stamp");
+
+    const gameContainer = document.getElementById("game-container");
+    const canvas = document.getElementById("game-canvas");
+    const ctx = canvas.getContext("2d");
+
+    function showScreen(target) {
+      [startScreen, gameScreen, pickScreen, winScreen].forEach((s) =>
+        s.classList.remove("active")
+      );
+      target.classList.add("active");
+    }
+
+    function renderVoucher(prize) {
+      voucherIcon.textContent = prize.icon;
+      voucherTag.textContent = prize.tag;
+      voucherTitle.textContent = prize.title;
+      voucherDesc.textContent = prize.description;
+      voucherStamp.textContent = prize.stamp;
+      showScreen(winScreen);
+      startConfetti();
+    }
+
+    // If she already won a prize earlier, show a shortcut button on the start screen
+    const existingPrize = getSavedPrize();
+    if (existingPrize) {
+      viewSavedBtn.style.display = "block";
+      viewSavedBtn.addEventListener("click", () => renderVoucher(existingPrize));
+    }
+
+    // =========================================================
+    // 4. MINI-GAME STATE & LOGIC
+    // =========================================================
+    let isRunning = false;
+    let score = 0;
+    let width = 360;
+    let height = 540;
+
+    const sled = {
+      x: 180,
+      targetX: 180,
+      width: 84,
+      height: 34,
+      y: 480
+    };
+
+    let items = [];
+    let floatingTexts = [];
+    let spawnTimer = 0;
+    let lastFrameTime = 0;
+    const keys = { left: false, right: false };
+
+    let shuffledPrizes = [];
+
+    function resizeGameCanvas() {
+      const rect = gameContainer.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = rect.width || window.innerWidth;
+      height = rect.height || window.innerHeight - 90;
+
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      sled.y = height - 62;
+      sled.x = Math.min(Math.max(sled.x, sled.width / 2), width - sled.width / 2);
+      sled.targetX = sled.x;
+    }
+
+    window.addEventListener("resize", () => {
+      if (isRunning) resizeGameCanvas();
+    });
+
+    function updateHud() {
+      scoreText.textContent = score;
+      const percent = Math.min(100, (score / TARGET_SCORE) * 100);
+      progressFill.style.width = percent + "%";
+    }
+
+    function spawnItem() {
+      const roll = Math.random();
+      let type = "gift";
+      let emoji = "🎁";
+      let value = 1;
+      let speed = 155 + Math.random() * 65;
+
+      if (roll > 0.82) {
+        type = "star";
+        emoji = "⭐";
+        value = 2;
+        speed = 190 + Math.random() * 65;
+      } else if (roll < 0.22) {
+        type = "snowball";
+        emoji = "❄️";
+        value = -1;
+        speed = 165 + Math.random() * 75;
+      }
+
+      const margin = 28;
+      items.push({
+        type,
+        emoji,
+        value,
+        x: margin + Math.random() * (width - margin * 2),
+        y: -30,
+        size: type === "star" ? 32 : 34,
+        speed,
+        wobble: Math.random() * Math.PI * 2
+      });
+    }
+
+    function addFloatingText(x, y, text, color) {
+      floatingTexts.push({ x, y, text, color, life: 0.85 });
+    }
+
+    function startGame() {
+      showScreen(gameScreen);
+      resizeGameCanvas();
+
+      score = 0;
+      updateHud();
+      items = [];
+      floatingTexts = [];
+      spawnTimer = 0.2;
+      sled.x = width / 2;
+      sled.targetX = width / 2;
+
+      isRunning = true;
+      lastFrameTime = performance.now();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function finishGame() {
+      isRunning = false;
+      const saved = getSavedPrize();
+
+      setTimeout(() => {
+        if (saved) {
+          // Already won a prize earlier: show her locked-in voucher
+          renderVoucher(saved);
+        } else {
+          // Shuffle the 3 prizes behind the 3 gift boxes
+          shuffledPrizes = [...PRIZES].sort(() => Math.random() - 0.5);
+          showScreen(pickScreen);
+        }
+      }, 400);
+    }
+
+    function gameLoop(now) {
+      if (!isRunning) return;
+
+      const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+      lastFrameTime = now;
+
+      // Keyboard controls (desktop)
+      const keySpeed = 380;
+      if (keys.left) sled.targetX -= keySpeed * dt;
+      if (keys.right) sled.targetX += keySpeed * dt;
+
+      // Clamp and smooth sled movement
+      const halfWidth = sled.width / 2 + 6;
+      sled.targetX = Math.min(Math.max(sled.targetX, halfWidth), width - halfWidth);
+      sled.x += (sled.targetX - sled.x) * Math.min(1, dt * 18);
+
+      // Spawn falling items
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        spawnItem();
+        spawnTimer = 0.62 + Math.random() * 0.35;
+      }
+
+      // Update items and check collisions
+      for (let i = items.length - 1; i >= 0; i--) {
+        const item = items[i];
+        item.y += item.speed * dt;
+        item.wobble += dt * 3;
+        const drawX = item.x + Math.sin(item.wobble) * 8;
+
+        const hitX = Math.abs(drawX - sled.x) < sled.width / 2 + 16;
+        const hitY = item.y + 14 >= sled.y - 10 && item.y - 14 <= sled.y + sled.height;
+
+        if (hitX && hitY) {
+          score = Math.max(0, Math.min(TARGET_SCORE, score + item.value));
+          if (item.value > 0) {
+            addFloatingText(drawX, sled.y - 20, "+" + item.value, "#ffe28a");
+          } else {
+            addFloatingText(drawX, sled.y - 20, "-1", "#ff8a8a");
+          }
+          items.splice(i, 1);
+          updateHud();
+
+          if (score >= TARGET_SCORE) {
+            drawGame();
+            finishGame();
+            return;
+          }
+          continue;
+        }
+
+        if (item.y > height + 40) {
+          items.splice(i, 1);
+        }
+      }
+
+      // Update floating score popups
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 55 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+      }
+
+      drawGame();
+      requestAnimationFrame(gameLoop);
+    }
+
+    function drawGame() {
+      ctx.clearRect(0, 0, width, height);
+
+      // Snowy ground
+      ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+      ctx.beginPath();
+      ctx.ellipse(width / 2, height + 12, width * 0.72, 46, 0, Math.PI, 0);
+      ctx.fill();
+
+      // Falling items
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (const item of items) {
+        const drawX = item.x + Math.sin(item.wobble) * 8;
+        ctx.font = `${item.size}px sans-serif`;
+        ctx.fillText(item.emoji, drawX, item.y);
+      }
+
+      // Sled
+      const sx = sled.x;
+      const sy = sled.y;
+
+      // Golden runners
+      ctx.strokeStyle = "#f5c542";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(sx - 38, sy + 20);
+      ctx.lineTo(sx + 34, sy + 20);
+      ctx.quadraticCurveTo(sx + 46, sy + 20, sx + 44, sy + 8);
+      ctx.stroke();
+
+      // Red sled body
+      ctx.fillStyle = "#c92a2a";
+      ctx.beginPath();
+      ctx.roundRect(sx - 36, sy - 6, 72, 22, [8, 8, 12, 12]);
+      ctx.fill();
+
+      // Gold trim
+      ctx.strokeStyle = "#ffe28a";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Santa icon
+      ctx.font = "24px sans-serif";
+      ctx.fillText("🎅", sx, sy - 10);
+
+      // Floating texts (+1, +2, -1)
+      for (const ft of floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life);
+        ctx.font = "800 20px sans-serif";
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+    }
+
+    // =========================================================
+    // 5. INPUT CONTROLS & GIFT SELECTION
+    // =========================================================
+    function setPointerX(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      sled.targetX = clientX - rect.left;
+    }
+
+    canvas.addEventListener("touchstart", (e) => {
+      if (e.touches.length > 0) {
+        e.preventDefault();
+        setPointerX(e.touches[0].clientX);
+      }
+    }, { passive: false });
+
+    canvas.addEventListener("touchmove", (e) => {
+      if (e.touches.length > 0) {
+        e.preventDefault();
+        setPointerX(e.touches[0].clientX);
+      }
+    }, { passive: false });
+
+    canvas.addEventListener("mousemove", (e) => {
+      if (isRunning) setPointerX(e.clientX);
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a") keys.left = true;
+      if (e.key === "ArrowRight" || e.key === "d") keys.right = true;
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowLeft" || e.key === "a") keys.left = false;
+      if (e.key === "ArrowRight" || e.key === "d") keys.right = false;
+    });
+
+    giftBoxes.forEach((box) => {
+      box.addEventListener("click", () => {
+        const index = Number(box.dataset.box);
+        const chosenPrize = shuffledPrizes[index] || PRIZES[0];
+        saveWonPrize(chosenPrize.id);
+        renderVoucher(chosenPrize);
+      });
+    });
+
+    startBtn.addEventListener("click", startGame);
+    replayBtn.addEventListener("click", startGame);
+
+    // =========================================================
+    // 6. CONFETTI EFFECT
+    // =========================================================
+    const confettiCanvas = document.getElementById("confetti-canvas");
+    const confettiCtx = confettiCanvas.getContext("2d");
+    let confettiPieces = [];
+    let confettiActive = false;
+
+    function startConfetti() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+      const colors = ["#f5c542", "#c92a2a", "#2b8a3e", "#fff9ec", "#ff8787"];
+
+      confettiPieces = Array.from({ length: 90 }, () => ({
+        x: Math.random() * confettiCanvas.width,
+        y: -20 - Math.random() * confettiCanvas.height * 0.5,
+        w: Math.random() * 8 + 5,
+        h: Math.random() * 5 + 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vy: Math.random() * 140 + 90,
+        vx: Math.random() * 60 - 30,
+        angle: Math.random() * Math.PI * 2,
+        spin: Math.random() * 6 - 3
+      }));
+
+      if (!confettiActive) {
+        confettiActive = true;
+        let lastTime = performance.now();
+
+        function confettiLoop(now) {
+          const dt = Math.min((now - lastTime) / 1000, 0.05);
+          lastTime = now;
+          confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+
+          let anyVisible = false;
+          for (const piece of confettiPieces) {
+            piece.y += piece.vy * dt;
+            piece.x += piece.vx * dt;
+            piece.angle += piece.spin * dt;
+            if (piece.y < confettiCanvas.height + 20) {
+              anyVisible = true;
+              confettiCtx.save();
+              confettiCtx.translate(piece.x, piece.y);
+              confettiCtx.rotate(piece.angle);
+              confettiCtx.fillStyle = piece.color;
+              confettiCtx.fillRect(-piece.w / 2, -piece.h / 2, piece.w, piece.h);
+              confettiCtx.restore();
+            }
+          }
+
+          if (anyVisible) {
+            requestAnimationFrame(confettiLoop);
+          } else {
+            confettiActive = false;
+            confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+          }
+        }
+        requestAnimationFrame(confettiLoop);
+      }
+    }
+  </script>
+</body>
+</html>
